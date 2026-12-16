@@ -11,18 +11,21 @@ const rayReady = (async () => {
   py.runPython(bundle.engine);
   return py.globals.get('process');
 })();
+const cloud=createCloud(rayConfig.url,rayConfig.key);
+async function cloudView(row){
+ const processState=await rayReady;
+ if(!row.payload||row.payload.version!==row.revision)throw Error('云端数据版本不匹配');
+ return JSON.parse(processState(JSON.stringify(row.payload),''))[1];
+}
 async function browserRequest(data,version){
-  const processState=await rayReady;
-  const key='ray-study-pages:v1';
-  const apply=()=>{
-    try {
-      const [saved,view]=JSON.parse(processState(localStorage.getItem(key)||'',data?JSON.stringify({...data,version}):''));
-      if(data)localStorage.setItem(key,JSON.stringify(saved));
-      return view;
-    } catch(e) {
-      if(e.name==='PythonError')throw Error(e.message.trim().split('\n').pop());
-      throw e;
-    }
-  };
-  return navigator.locks?navigator.locks.request(key,apply):apply();
+ const row=await cloud.read();
+ if(!data)return cloudView(row);
+ if(row.revision!==version)throw Error('另一设备已更新，请刷新后重试');
+ const processState=await rayReady;
+ let result;
+ try{result=JSON.parse(processState(JSON.stringify(row.payload),JSON.stringify({...data,version})))}
+ catch(e){throw Error(e.message.trim().split('\n').pop())}
+ await cloud.write(result[0],version);
+ document.getElementById('syncStatus').textContent='已保存到云端';
+ return result[1];
 }

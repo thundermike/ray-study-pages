@@ -9,7 +9,6 @@ signIn.onsubmit=async event=>{
   await cloud.login(signIn.elements.email.value.trim(),signIn.elements.password.value);
   signIn.reset();
   state=await request();
-  day=Math.max(0,Array.from({length:7},(_,i)=>i).findIndex(i=>!state.done.includes(i)));
   render();gate.hidden=true;privateApp.hidden=false;
  }catch(e){error.textContent=e.message}
  finally{button.disabled=false;button.textContent='登录'}
@@ -21,7 +20,7 @@ async function syncCloud(){
  try{
   const row=await cloud.read();
   if(before!==state||busy||dirty||modal.open||privateApp.hidden)return;
-  if(row.revision>state.version){
+  if(row.revision>state.version||(state.plan&&state.plan.stamp!==today())){
    state=await cloudView(row);
    render();
   }

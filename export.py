@@ -19,7 +19,7 @@ def process(saved, request):
         check(body['version']==s['version'],'其他页面已更新数据，请刷新后重试')
         update(s,body['action'],body)
         s['version']+=1
-    view=""" + part('dict(s, plan=current','local=not HOST)') + """local=True)
+    view=""" + part('dict(s, plan=live_plan','local=not HOST)') + """local=True)
     return encode([s,view])
 """
 paths=['scripts/'+x+'.py' for x in ['growth','topics','course']]

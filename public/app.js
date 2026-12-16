@@ -16,7 +16,7 @@ const paths={
  clock:'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v5l4 2', edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'
 };
 function icon(name,n=19){return `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.trends}"/></svg>`}
-const pages={home:'概览',plan:'学习与锻炼',study:'每日课',trends:'历史趋势',profile:'基础档案',library:'知识库'};
+const pages={home:'概览',plan:'学习与锻炼',study:'课程',trends:'历史趋势',profile:'基础档案',library:'知识库'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const dateStr=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const today=()=>dateStr(new Date()),short=d=>d.slice(5).replace('-','/');
@@ -27,7 +27,7 @@ function page(){
  const key=location.hash.slice(1).split('/')[0];
  return Object.hasOwn(pages,key)?key:'home';
 }
-let state,metric='weight',period=30,exercise='',step=0,day=0,timer,busy=false,notice='',lesson=0,historyLimit=15;
+let state,metric='weight',period=30,exercise='',step=0,timer,busy=false,notice='',lesson=0,historyLimit=15;
 $('#backup').innerHTML=icon('export');
 function toast(s){clearTimeout(timer);$('#toast').textContent=s;$('#toast').className='visible';timer=setTimeout(()=>$('#toast').className='',3400)}
 async function request(data){
@@ -39,7 +39,7 @@ async function save(data,msg){
  try{
   state=await request(data);
   if(modal.open)modal.close();
-  if(['review','restart'].includes(data.action))day=0;
+
   if(['note','quiz','revise'].includes(data.action))dirty=false;
   render();toast(msg);return true;
  }catch(e){toast(e.message);if(modal.open)$('#err').textContent=e.message;return false}
@@ -53,7 +53,7 @@ function render(){
  const ttl=p==='home'?'训练概览':pages[p];
  root.innerHTML=`<div class="title"><div><h1>${ttl}</h1><small>${date}</small></div>${btn('log',icon('plus')+'记录数据','primary')}</div>`+({home,plan,study,trends,profile,library}[p]());
 }
-function welcome(){return '<section><h2>创建你的第一周计划</h2><p>在前两份问卷中选择目标、身体情况、运动频率和可用场地。保存后即可查看安排。</p><a class="primary" href="#profile">填写问卷 →</a></section>'}
+function welcome(){return '<section><h2>创建你的训练计划</h2><p>在前两份问卷中选择目标、身体情况、运动频率和可用场地。保存后即可查看安排。</p><a class="primary" href="#profile">填写问卷 →</a></section>'}
 function sorted(){return Object.keys(state.logs).sort()}
 function points(k){
  return sorted().flatMap(d=>{
@@ -75,10 +75,10 @@ function kpis(){
 }
 function home(){
  let p=state.plan;
- let hero=p?`<div class="hero"><div class="kicker"><span class="dot"></span>第 ${String(p.week).padStart(2,'0')} 周　/　阶段 ${p.stage+1} · 共 4 阶段</div>
- <h2>${p.title}</h2><p>本周重点 · ${p.focus}</p>
+ let hero=p?`<div class="hero"><div class="kicker"><span class="dot"></span>已打卡 ${Object.keys(state.activity||{}).length} 天 · 已通过 ${passed().length} 课</div>
+ <h2>${p.title}</h2><p>当前重点 · ${p.focus}</p>
  <a href="#plan" class="primary">查看学习与锻炼计划 ${icon('arrow',17)}</a></div>`:welcome();
- return hero+(p&&!state.completed?dual(p):state.completed?complete():'')+kpis()+`<div class="columns">${chart()}${recall()}</div>`;
+ return hero+(p?dual(p):'')+kpis()+`<div class="columns">${chart()}${recall()}</div>`;
 }
 function chart(){
  const strength=['load','reps'].includes(metric);
@@ -119,19 +119,21 @@ function trends(){
 function md(text){
  return esc(text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\(([^)]+)\)/g,(_,name,url)=>url.startsWith('https://')?`<a href="${url}" target="_blank" rel="noreferrer">${name} ↗</a>`:name);
 }
-function complete(){return '<h2>四阶段已完成</h2><p>复盘已存入历史。可以开始新一轮，或修改问卷目标。</p>'+btn('restart','开始新一轮','primary')}
 function plan(){
  const p=state.plan;
  if(!p)return welcome();
- return (state.completed?`<section>${complete()}</section>`:`${dual(p)}<section><div class="row"><h2>第 ${p.week} 周 · ${p.focus}</h2><a href="#profile">调整问卷 →</a></div>
- <p><b>本周成果　</b>${esc(p.task)}</p><p>${esc(p.body)}</p><p>${esc(p.ability)}。 ${esc(p.notes)}</p>
- <div class="budget">${p.minutes.map((m,i)=>`<span>${['学习','训练与休息','记录'][i]} <b>${m} 分钟</b></span>`).join('')}</div>
- <h3>力量与恢复</h3><p class="pre">${md(p.strength)}</p><p class="warning">如有不适就停下，胸痛、严重气短或头晕等警示信号需要立即寻求医疗帮助。<a href="#library">查看训练手册</a></p></section>
- ${roadmap(p)}<section><div class="row"><h2>七天安排</h2><small>活动打卡 ${state.done.length} / 7 天</small></div>
- ${p.schedule.map(([q,a],i)=>`<div class="record">${btn('done',(state.done.includes(i)?icon('check',16):'')+'第 '+(i+1)+' 天',state.done.includes(i)?'primary':'soft',i)}<div>${p.course?jump(7*p.stage+i+1,state.classes[7*p.stage+i+1].title+' · '+statusOf(7*p.stage+i+1),'inline'):esc(q)}<small>${esc(a)}</small></div>${btn('log','记录','link')}</div>`).join('')}
- <details><summary>第六天参考答案</summary><p>${esc(p.key)}</p></details><p>阶段验收 · ${esc(p.exam)}</p>
- ${btn('review','填写本周复盘 '+icon('arrow'),'primary')}</section>`)+
- (state.archive.length?`<section><h2>往期复盘</h2>${state.archive.slice().reverse().map(a=>`<details><summary>第 ${a.plan.week} 周 · ${a.plan.focus}　${a.done.length}/7 天　${a.date}</summary>${a.learned&&a.plan.course?`<p>归档时本阶段通过 ${a.learned.filter(n=>unitOf(n)===a.plan.stage).length}/7 课</p>`:''}<p>${state.reviewItems.map(([k,,opts])=>opts[a.review[k]]).join(' · ')}</p><p>${esc(a.note)}</p>${a.plan.schedule.map(([q,t],i)=>`<p>${a.done.includes(i)?'✓':'—'} 第 ${i+1} 天　${esc(q)} · ${esc(t)}</p>`).join('')}</details>`).join('')}</section>`:'');
+ const entries=Object.entries(state.activity||{}).sort(([a],[b])=>b.localeCompare(a));
+ return dual(p)+`<section><div class="row"><h2>训练与恢复 · ${esc(p.mode)}</h2><a href="#profile">调整问卷 →</a></div>
+ <p>${esc(p.body.replaceAll('本周','近期'))}</p><p class="pre">${md(p.strength)}</p>
+ <p class="warning">不适时停止运动。胸痛、严重气短或晕厥时请立即寻求医疗帮助。</p>
+ <div class="learnLinks">${btn('review','复盘与调整','primary')}<a href="#study">继续学习 →</a></div></section>
+ <section><h2>活动足迹 · ${entries.length} 天</h2>
+ ${entries.map(([d,a])=>`<div class="event"><b>${esc(d)}</b>　${esc(a.text)}</div>`).join('')||'<p>完成今天的安排后，在这里回看。</p>'}
+ ${state.done.length?`<p>旧版未归档打卡：第 ${state.done.map(i=>i+1).join('、')} 天</p>`:''}</section>
+ ${state.archive.length?`<section><h2>历次复盘</h2>${state.archive.slice().reverse().map(a=>`<details><summary>${esc(a.date)} · ${esc(a.plan.focus)} · ${a.dates?.length??a.done.length} 天</summary>
+ <p>${esc(a.note)}</p><p>${esc(state.reviewItems.slice(0,a.dates?3:2).map(([k,,opts])=>opts[a.review[k]]).join(' · '))}</p>
+ ${(a.plan.schedule||[]).map(([q,t],i)=>`<p>${a.done.includes(i)?'✓':'—'} ${esc(q)} · ${esc(t)}</p>`).join('')}</details>`).join('')}</section>`:''}`;
+
 }
 function choices(items,answers){
  return items.map(([k,q,opts])=>{
@@ -170,7 +172,7 @@ function library(){
  const notes=state.lessons.map(t=>t.split('\n'));
  const number=+location.hash.split('/')[1];
  if(notes[number])lesson=number;
- return `<div class="split"><aside><a class="soft" href="#study">每日课与复习 ${icon('arrow',16)}</a>
+ return `<div class="split"><aside><a class="soft" href="#study">课程与复习 ${icon('arrow',16)}</a>
  ${[5,6,7,8,0,1,2,3,4].map(i=>`<a class="book ${lesson===i?'active':''}" href="#library/${i}">${books[i]}</a>`).join('')}</aside><div><section class="article"><h2>${esc(notes[lesson][0].slice(2))}</h2>
  ${lesson>=5?`<div class="tabs">${numbers().filter(n=>state.classes[n].sections.some(key=>+key.split('.')[0]===lesson-5)).map(n=>jump(n,'第 '+n+' 课','soft')).join('')}</div>`:''}
  ${article(notes[lesson].slice(3))}</section>${recall()}</div></div>`;
@@ -191,8 +193,8 @@ function log(day,focus){
  if(focus&&state.metrics[focus])modal.querySelector('[name="'+focus+'"], [data-field="'+focus+'"]')?.focus();
 }
 function download(){
- const {profile,memo,logs,archive,plan,done,recall,learning,classes}=state;
- const url=URL.createObjectURL(new Blob([JSON.stringify({profile,memo,logs,archive,plan,done,recall,learning,classes},null,2)],{type:'application/json'}));
+ const {profile,memo,logs,archive,plan,done,recall,learning,classes,activity}=state;
+ const url=URL.createObjectURL(new Blob([JSON.stringify({profile,memo,logs,archive,plan,done,recall,learning,classes,activity},null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download='RayFit-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 let dirty=false;
@@ -224,17 +226,13 @@ document.addEventListener('click',async e=>{
  if(act==='delete'&&confirm('删除 '+v+' 的记录？此操作无法撤销。'))await save({action:'delete',date:v},'已删除');
  if(act==='metric'){metric=v;$('#chart').outerHTML=chart()}
  if(act==='chart'){metric=v;$('#chart').outerHTML=chart();$('#chart').scrollIntoView({behavior:'smooth',block:'center'})}
- if(act==='planDay')day=+v;
- if(act==='day'){day=+v;$('.focus').outerHTML=dual(state.plan)}
+
  if(act==='addSet')$('#setRows').insertAdjacentHTML('beforeend',setRow());
  if(act==='removeSet')b.closest('.set').remove();
  if(act==='read')location.hash='library/'+v;
  if(act==='again'||act==='knew')await save({action:'recall',index:+v,knew:act==='knew'},'已安排下次复习');
- if(act==='done'){
-  if(await save({action:'day',day:+v},'进度已保存')&&state.done.includes(day)&&state.done.length<7){
-   day=state.plan.schedule.findIndex((_,i)=>!state.done.includes(i));render();
-  }
- }
+ if(act==='done')await save({action:'checkin',date:v},'打卡已更新');
+
  if(act==='step'&&discard()){step=+v;render();window.scrollTo(0,0)}
 
  if(act==='more'){historyLimit+=15;render()}
@@ -242,8 +240,8 @@ document.addEventListener('click',async e=>{
   if(dirty&&!await storeNote(+v))return;
   if(await save({action:'read',number:+v},'已保存阅读进度'))$('#test')?.scrollIntoView({block:'center'});
  }
- if(act==='review')popup('第 '+state.week+' 周复盘','<p>提交后本周计划将归档，并根据反馈进入下一周。恢复反馈优先于旧的疲劳选项。</p>'+choices(state.reviewItems,{})+'<label>本周收获与下周调整<textarea name="note" maxlength="2000"></textarea></label>','review');
- if(act==='restart')await save({action:'restart'},'新一轮已开始');
+ if(act==='review')popup('复盘与调整','<p>根据恢复情况调整后续活动。打卡和课程进度会保留。</p>'+choices(state.reviewItems,{})+'<label>最近的收获与下一步<textarea name="note" maxlength="2000"></textarea></label>','review');
+
 });
 function popupExport(){
  modal.innerHTML=`<div class="row"><h2>数据与隐私</h2>${btn('close',icon('x'))}</div><p>记录保存在个人云端账号。导出的 JSON 包含个人问卷、训练记录、学习笔记、答题历史、计划和复盘，未加密，请妥善保管。</p>${btn('download',icon('export')+' 导出 JSON','primary')}`;
@@ -297,7 +295,6 @@ signIn.onsubmit=async event=>{
   await cloud.login(signIn.elements.email.value.trim(),signIn.elements.password.value);
   signIn.reset();
   state=await request();
-  day=Math.max(0,Array.from({length:7},(_,i)=>i).findIndex(i=>!state.done.includes(i)));
   render();gate.hidden=true;privateApp.hidden=false;
  }catch(e){error.textContent=e.message}
  finally{button.disabled=false;button.textContent='登录'}
@@ -309,7 +306,7 @@ async function syncCloud(){
  try{
   const row=await cloud.read();
   if(before!==state||busy||dirty||modal.open||privateApp.hidden)return;
-  if(row.revision>state.version){
+  if(row.revision>state.version||(state.plan&&state.plan.stamp!==today())){
    state=await cloudView(row);
    render();
   }
@@ -379,44 +376,49 @@ function recall(){
  <details><summary>查看解释</summary><p>${esc(a)}</p><div class="budget">${btn('again','还不熟 · 明天再练','plain',i)}${btn('knew','能独立解释','primary',i)}</div></details></section>`
 }
 function dual(p){
- const slots=p.slots||[], workout=slots.includes(day);
- const reading=p.course&&p.stage===0?[2,0,1,1,2,1,2][day]:p.lesson??0;
- const n=7*p.stage+day+1;
- return `<section class="focus">
- <div class="row"><h2>第 ${day+1} 天 · ${workout?'力量练习':'学习与恢复'}</h2><small>活动打卡 ${state.done.length} / 7 天</small></div>
- <div class="days">${p.schedule.map((_,i)=>btn('day',(state.done.includes(i)?'✓ ':'')+'第 '+(i+1)+' 天',(day===i?'active ':'')+(state.done.includes(i)?'done':''),i)).join('')}</div>
- <div class="pair">
- <div><h3>${icon('library')}学习计划 <small>${p.minutes[0]} 分钟</small></h3><p>${p.course?'<b>第 '+n+' 课 · '+esc(state.classes[n].title)+'</b><br>':''}${esc(p.schedule[day][0])}</p>
- ${p.course?`<div class="learnLinks">${jump(n,statusOf(n)+' →','primary')}<a href="#study">已学 ${passed().length}/28 · 待复习 ${due().length}</a></div>`:btn('read','阅读「'+books[reading]+'」 →','link',reading)}</div>
- <div><h3>${icon('training')}锻炼计划 <small>${workout?'最多 '+p.minutes[1]+' 分钟':'按体力安排'}</small></h3><p>${esc(p.schedule[day][1])}</p>
- ${workout?'<details open><summary>动作顺序与组次</summary><p class="pre">'+md(p.strength)+'</p></details>':''}
- ${btn('read','查看动作与恢复要点 →','link',3)}</div>
- </div>
- <div class="row actions"><small>最后 ${p.minutes[2]} 分钟写一句收获。${workout?'若取消力量课，只写记录即可。':'休息日无需凑满一小时。'}</small><div>${btn('log','写记录','plain',workout?'load':'')}${btn('done',state.done.includes(day)?'撤销完成':workout?'已完成训练' :'完成活动安排','primary',day)}</div></div></section>`;
-}
-function roadmap(p){
- if(!p.course)return '';
- return `<section class="road"><div class="row"><h2>四周学习路线</h2><a href="#study">进度与复习 →</a></div>
- ${p.course.map((c,i)=>`<details ${i===p.stage?'open':''}><summary>0${i+1}　${esc(c.title)} ${i===p.stage?' · 当前':''}</summary>
- <p>${esc(c.output)}</p><ol>${c.study.map((text,j)=>`<li>${jump(i*7+j+1,state.classes[i*7+j+1].title+' · '+statusOf(i*7+j+1),'inline')}　${esc(text)}</li>`).join('')}</ol>${btn('read','阅读配套笔记 →','link',c.lesson)}</details>`).join('')}</section>
- ${p.workouts?`<section class="road"><h2>力量训练进度</h2><p>按实际恢复与完成情况推进。以下是恢复良好时的参考顺序，本周以当天计划为准。</p>
- ${p.workouts.map((w,i)=>`<div class="milestone ${i===p.trainingPhase?'now':''}"><b>0${i+1}　${esc(w.timing)}${i===p.trainingPhase?' · 当前':''}</b><span>${esc(w.detail)}</span></div>`).join('')}
- <p>本轮选取熟悉动作建立基准，后续再逐步补齐其他肌群。如果疲劳持续数周原因不明或影响生活，请就医评估。<a href="https://www.nhs.uk/symptoms/tiredness-and-fatigue/" target="_blank" rel="noreferrer">NHS 疲劳说明 ↗</a></p></section>`:''}`;
+ const n=nextStudy(), done=state.activity?.[p.stamp], a=p.activity, queue=due();
+ return `<section class="focus"><div class="row"><h2>今日安排</h2><small>${p.stamp}</small></div>
+ <div class="pair"><div><h3>${icon('library')}学习</h3>
+ ${n?`<p><b>第 ${n} 课 · ${esc(state.classes[n].title)}</b></p><p>${esc(taskOf(n))}</p>${jump(n,statusOf(n)+' →','primary')}`:'<p>已通过全部练习。用新案例检验自己的方案，再回看实践笔记。</p>'}
+ <div class="learnLinks"><a href="#study">课程目录</a>${queue.length?jump(queue[0],'到期复习 · '+queue.length,'soft',true):''}</div></div>
+ <div><h3>${icon('training')}${a.strength?'力量练习':'活动与恢复'}</h3><p>${esc(a.text)}</p>
+ ${a.strength?'<details open><summary>动作与组次</summary><p class="pre">'+md(p.strength)+'</p></details>':''}
+ <div class="learnLinks">${btn('done',done?'撤销今日打卡':'完成今日安排','primary',p.stamp)}${btn('log','写记录','plain')}</div></div></div></section>`;
 }
 
-// Course progress follows a lesson across repeated weeks and plan changes.
 const numbers=()=>Object.keys(state.classes).map(Number);
-const unitOf=n=>Math.floor((n-1)/7);
+const unitOf=n=>units().findIndex(u=>u.ids.includes(n));
 const recordOf=n=>state.learning[n]||{attempts:[]};
 const passed=()=>numbers().filter(n=>recordOf(n).passed);
 const due=()=>passed().filter(n=>recordOf(n).due<=today()).sort(byDate);
 const byDate=(a,b)=>recordOf(a).due.localeCompare(recordOf(b).due);
 const jump=(n,label,cls='',review=false)=>`<a class="${cls}" href="#study/${n}${review?'/review':''}">${esc(label)}</a>`;
 const statusOf=n=>recordOf(n).passed?'已通过':recordOf(n).attempts.length?'待订正':recordOf(n).read?'去答题':'开始学习';
-const units=()=>state.plan?.course||state.units;
+const units=()=>state.units;
+const taskOf=n=>{
+ const u=unitOf(n),i=units()[u].ids.indexOf(n);
+ return (state.plan?.course?.[u]||units()[u]).study[i];
+};
 function nextStudy(){
  const order=numbers().filter(n=>!recordOf(n).passed);
- return order.find(n=>unitOf(n)===state.stage)||order[0];
+ return order[0];
+}
+const practicum=[
+ [32,'动作分析','用同一机位比较两次动作，区分观察和推断。','列出关节运动、力臂、可能的代偿及需要现场核实的地方。'],
+ [36,'力量方案','为出现停滞的学员设计一次可检验的调整。','说明主要目标、总组数、余力、需要固定的条件和停止标准。'],
+ [40,'并行训练','为耐力和力量两项目标安排有限的可用时段。','标出优先目标、间歇、疲劳冲突和缺席时的备选方案。'],
+ [44,'营养与恢复','分析一份饮食和训练记录，给出能支持的解释。','核实单位、测量误差、替代解释和需要转介的情况。'],
+ [48,'研究评读','选择一篇综述，判断结果能否用于这个学员。','交代人群、对照、效应大小、不确定性和外推限制。'],
+ [52,'综合带练','整合前五项，提交一页方案并复盘。','请有经验的教练审阅，写下对方的意见、你的修改及验证方法。']
+];
+function portfolio(){
+ const saved=practicum.filter(([id])=>recordOf(id).note).length;
+ return `<section class="road"><h2>教练实践 · 已写 ${saved} / ${practicum.length} 份</h2>
+ <p>用同一个案例串起六份作品。实践笔记单独记录，选择题成绩只反映知识掌握情况。</p>
+ ${practicum.map(([id,name,task,rubric])=>`<details><summary>${recordOf(id).note?'已记录 · ':''}${name}</summary>
+ <p>${task}</p><p><b>自查　</b>${rubric}</p>
+ ${recordOf(id).note?`<p class="pre">${esc(recordOf(id).note)}</p>`:''}
+ ${jump(id,'第 '+id+' 课 · '+(recordOf(id).note?'修订':'写实践笔记')+' →','inline')}</details>`).join('')}</section>`;
 }
 function study(){
  const [,id,mode]=location.hash.split('/');
@@ -428,21 +430,21 @@ function study(){
  const upcoming=complete.filter(k=>!queue.includes(k)).sort(byDate);
  const list=(arr,review)=>arr.map(k=>`<a class="studyrow" href="#study/${k}${review?'/review':''}"><span>${esc(state.classes[k].title)}</span><small>${recordOf(k).due}</small></a>`).join('');
  return `<section class="overview">
- <div><div class="kicker">四周课程　·　减脂、增肌与训练</div>
- <h2>${next?'第 '+next+' 课　'+esc(state.classes[next].title):'28 节课已全部通过'}</h2>
- <p>${next?esc(units()[unitOf(next)].study[(next-1)%7]):'接下来按复习日期回顾，或从目录重读讲义。'}</p>
+ <div><div class="kicker">健身研修　·　${units().length} 个模块</div>
+ <h2>${next?'第 '+next+' 课　'+esc(state.classes[next].title):'全部练习已通过，继续复习与实践'}</h2>
+ <p>${next?esc(taskOf(next)):'接下来按复习日期回顾，或从目录重读讲义。'}</p>
  <div class="learnLinks">${next?jump(next,statusOf(next)+' →','primary'):''}${queue.length?jump(queue[0],'开始复习 · '+queue.length,'plain',true):'<a href="#library/5">阅读完整讲义 →</a>'}</div></div>
- <div class="score"><div class="row"><b>已通过 ${complete.length} / 28 课</b><b>${Math.round(complete.length/28*100)}%</b></div>
- <progress max="28" value="${complete.length}" aria-label="课程完成度"></progress>
+ <div class="score"><div class="row"><b>已通过 ${complete.length} / ${all.length} 课</b><b>${Math.round(complete.length/all.length*100)}%</b></div>
+ <progress max="${all.length}" value="${complete.length}" aria-label="课程完成度"></progress>
  <small>已读 ${all.filter(k=>recordOf(k).read).length} 课　·　待订正 ${fixed.length} 课　·　到期复习 ${queue.length} 课</small></div></section>
- <div class="columns courseGrid"><section><div class="row"><h2>课程目录</h2><a href="#plan">查看周计划 →</a></div>
- <p>每天一课。答对计入进度，活动另行打卡。可随时回看或补学。</p>
+ <div class="columns courseGrid"><section><div class="row"><h2>课程目录</h2><a href="#plan">查看今日安排 →</a></div>
+ <p>按自己的节奏学习，可跨模块选课。答对计入进度，实践笔记和活动另行记录。</p>
  ${units().map((unit,i)=>{
-  const week=all.filter(k=>unitOf(k)===i);
-  return `<details ${i===(next?unitOf(next):state.stage)?'open':''}><summary>阶段 ${i+1}　${esc(unit.title)}　<small>${week.filter(n=>recordOf(n).passed).length} / 7</small></summary>
-  ${week.map(k=>`<a class="studyrow ${k===next?'now':''}" href="#study/${k}"><small>第 ${(k-1)%7+1} 天</small><span>${esc(state.classes[k].title)}</span><small>${statusOf(k)} →</small></a>`).join('')}</details>`;
+  const members=unit.ids;
+  return `<details ${i===(next?unitOf(next):state.stage)?'open':''}><summary>模块 ${i+1}　${esc(unit.title)}　<small>${members.filter(n=>recordOf(n).passed).length} / ${members.length}</small></summary>
+  ${members.map(k=>`<a class="studyrow ${k===next?'now':''}" href="#study/${k}"><small>第 ${k} 课</small><span>${esc(state.classes[k].title)}</span><small>${statusOf(k)} →</small></a>`).join('')}</details>`;
  }).join('')}</section>
- <div class="stack"><section><div class="row"><h2>间隔复习</h2><small>到期 ${queue.length} 课</small></div>
+ <div class="stack">${portfolio()}<section><div class="row"><h2>间隔复习</h2><small>到期 ${queue.length} 课</small></div>
  <p>先回忆，再重做。首次通过后次日复习，连续答对后间隔 3、7、14、30 天。答错次日再练。</p>
  ${list(queue,true)||'<b>今天没有到期课程</b>'}
  ${upcoming.length?`<details open><summary>即将复习 · ${upcoming.length}</summary>${list(upcoming,false)}</details>`:''}
@@ -459,7 +461,12 @@ function activityLog(){
  const row=a=>jump(a.n,a.date+'　'+a.text+' · '+state.classes[a.n].title,'event');
  return entries.length?entries.slice(0,5).map(row).join('')+(entries.length>5?`<details><summary>更多记录</summary>${entries.slice(5).map(row).join('')}</details>`:''):'<p>保存阅读、写笔记或提交练习后，在这里回看。</p>';
 }
-function excerpt(item){
+function excerpt(item,n){
+ if(item.reading){
+  const unit=units()[unitOf(n)];
+  const [label,url]=item.reference||[unit.source,unit.url];
+  return `<h3>原理与案例</h3><p>${esc(item.reading)}</p><p><a href="${esc(url)}" target="_blank" rel="noreferrer">延伸阅读 · ${esc(label)} ↗</a></p>`;
+ }
  return item.sections.map(key=>{
   const i=5+Number(key.split('.')[0]);
   const part=state.lessons[i].split('\n## ').find(s=>s.startsWith(key+'　'));
@@ -479,14 +486,14 @@ function testForm(n,item,review){
  <button class="primary" type="submit">${review?'提交复习':'提交练习'}</button></form>`;
 }
 function classroom(n,wantReview){
- const item=state.classes[n],r=recordOf(n),u=unitOf(n),i=(n-1)%7;
+ const item=state.classes[n],r=recordOf(n),u=unitOf(n);
  const last=r.attempts.at(-1),pending=due(),review=wantReview&&pending.includes(n);
- const next=nextStudy(),mins=state.plan?.minutes[0]||15;
- const header=`<div class="row classNav"><a href="#study">← 课程目录</a><small>阶段 ${u+1} · 第 ${i+1} 天　/　共 28 课</small></div>`;
+ const next=numbers().find(k=>k>n&&!recordOf(k).passed)||nextStudy(),mins=state.plan?.minutes[0]||15;
+ const header=`<div class="row classNav"><a href="#study">← 课程目录</a><small>模块 ${u+1} · 第 ${n} / ${numbers().length} 课</small></div>`;
  if(review)return header+`<section class="reviewSheet"><div class="kicker">闭卷复习　·　到期 ${r.due}</div><h2>第 ${n} 课　${esc(item.title)}</h2>
  <p>先用自己的话回忆上次的要点，再选择答案。提交后查看解析。</p>
  ${n===27?excerpt({sections:['0.4']}):''}${testForm(n,item,true)}</section>`;
- const task=units()[u].study[i];
+ const task=taskOf(n);
  const timing=mins===15?'回忆 2 分钟 · 阅读 6 分钟 · 练习 4 分钟 · 笔记 3 分钟':mins+' 分钟 · 先读重点，再完成一道题，可分次学习';
  const reviews=r.attempts.filter(a=>a.review);
  const feedback=last?`<div id="feedback" class="${last.correct?'now':'warning'}" role="status"><b>${last.review?'复习':'练习'}${last.correct?'答对了':last.review?'答错了，明天再练':'答错了，读完解析再试一次'}</b>
@@ -499,10 +506,11 @@ function classroom(n,wantReview){
  return header+`<div class="columns courseGrid"><div class="stack">
  ${wantReview?exercise:''}
  <section class="article reading"><div class="kicker">${timing}</div><h2>第 ${n} 课　${esc(item.title)}</h2>
- <p class="now"><b>带着任务读　</b>${esc(task)}</p>${excerpt(item)}
+ <p class="now"><b>带着任务读　</b>${esc(task)}</p>${excerpt(item,n)}
  ${r.read?'<small>已读 · '+r.read+'</small>':btn('finishReading','标为已读，去练习 →','soft',n)}</section>
  ${wantReview?'':exercise}
  <section><form id="notebook" data-number="${n}"><h2>实践笔记</h2><p>${esc(task)}</p>
+ ${practicum.filter(([id])=>id===n).map(([,name,brief,criteria])=>`<div class="now"><b>教练实践 · ${name}</b><p>${brief}</p>自查：${criteria}</div>`).join('')}
  <label>用自己的记录或讲义案例作答<textarea name="note" maxlength="2000" placeholder="我观察到……这说明……下次我会……">${esc(r.note)}</textarea></label>
  <div class="learnLinks"><button class="primary" type="submit">保存笔记</button><small>${r.edited?'已保存 · '+r.edited:'选填，单独保存'}</small></div></form></section>
  </div><div class="stack"><section><div class="row"><h2>本课进度</h2><b>${statusOf(n)}</b></div>
@@ -511,7 +519,7 @@ function classroom(n,wantReview){
  ${pending.includes(n)?jump(n,'开始本课复习','primary',true):''}
  ${last?`<details open><summary>作答历史 · ${r.attempts.length} 次</summary>${r.attempts.slice().reverse().map(a=>`<div class="event">${a.date}　${a.review?'复习':'练习'} · ${a.correct?'答对':'答错'}<small>${esc(item.choices[a.choice])}</small></div>`).join('')}</details>`:''}
  </section>
- ${state.plan?.course&&u===state.stage&&!state.completed?`<section><h2>第 ${i+1} 天的活动</h2><p>${esc(state.plan.schedule[i][1])}</p><a class="inline" href="#plan" data-do="planDay" data-v="${i}">查看当日计划 →</a></section>`:''}
+ <section><a class="inline" href="#plan">查看今日活动 →</a></section>
  <section><h2>${esc(units()[u].title)}</h2>${numbers().filter(k=>unitOf(k)===u).map(k=>jump(k,(recordOf(k).passed?'✓ ':'')+k+'　'+state.classes[k].title,'studyrow '+(n===k?'now':''))).join('')}</section>
  </div></div>`;
 }

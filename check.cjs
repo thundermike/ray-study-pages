@@ -9,11 +9,33 @@ const request=new Function('loadPyodide','createCloud','rayConfig',fs.readFileSy
 (async()=>{
  const s=await request();
  assert.equal(s.plan,null);
- assert.equal(Object.keys(s.classes).length,28);
+ assert.equal(Object.keys(s.classes).length,52);
  assert.deepEqual(s.logs,{});
  const data={action:'profile',profile:{G:0,S:0,B:1,E:[2,3],H:[0,1],T:2},memo:['','','','']};
  await request(data,0);
- assert.equal((await request()).plan.schedule.length,7);
+ const first=await request();
+ assert.equal(first.units.flatMap(u=>u.ids).length,52);
+ assert.ok(first.plan.activity.text);
+ const marked=await request({action:'checkin',date:first.plan.stamp},1);
+ assert.ok(marked.activity[first.plan.stamp]);
+ const note=await request({action:'note',number:52,note:'case review'},2);
+ assert.equal(note.learning[52].note,'case review');
+ assert.ok(note.classes[52].reading);
  await assert.rejects(request(data,0),/另一设备/);
- console.log('OK: empty profile, 28 lessons, plan, persistence, stale edits');
+const el={};
+ global.document.querySelector=global.document.getElementById=()=>el;
+ global.document.addEventListener=()=>{};
+ global.window={addEventListener(){}};
+ global.location={hash:'#study'};
+ const show=new Function('setInterval',fs.readFileSync('public/app.js','utf8')+';return (data,hash)=>{state=data; location.hash=hash;render();return root.innerHTML} ')(()=>{});
+ assert.match(show(note,'#plan'),/撤销今日打卡/);
+ assert.match(show(note,'#home'),/今日安排/);
+ assert.match(show(note,'#study'),/case review/);
+ for(const n of Object.keys(note.classes)){
+  const html=show(note,'#study/'+n);
+  assert.ok(html.includes(note.classes[n].title));
+  assert.ok(!html.includes('undefined'));
+  if(+n>28)assert.ok(html.includes('延伸阅读'));
+ }
+ console.log('OK: empty profile, 52 lessons, plan, persistence, stale edits');
 })().catch(e=>{console.error(e.message);process.exitCode=1});

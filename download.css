@@ -1,0 +1,11 @@
+.androidOffer{border-top:1px solid var(--line);padding-top:20px;margin-top:22px;text-align:center}
+.androidLink{min-height:46px;background:#e4f1e6;border-radius:12px;color:#155949;font-weight:650}
+.androidLink:hover{background:#d8ebdb}
+.androidOffer small{display:block;margin:9px 0;color:#586c63;font-size:12px}
+.androidOffer details{margin:10px 0 0;font-size:13px}
+.androidOffer summary{color:var(--green)}
+.androidOffer p{text-align:left}
+.androidMini{font-size:14px;min-height:40px;white-space:nowrap}
+#syncStatus{min-width:0;overflow-wrap:anywhere}
+#signOut{white-space:nowrap}
+@media(max-height:800px){#gate{margin:4vh auto!important;padding:24px!important}}

@@ -1,3 +1,4 @@
+if(window.RayExport)document.querySelectorAll('.androidOffer,.androidMini').forEach(el=>el.remove());
 const gate=document.getElementById('gate'), privateApp=document.getElementById('privateApp');
 const signIn=document.getElementById('signIn'), statusLine=document.getElementById('syncStatus');
 let syncing=false;

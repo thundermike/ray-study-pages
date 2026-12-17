@@ -29,9 +29,9 @@ html=read('web/index.html').replace('href="/','href="./').replace('src="/','src=
 scripts=['runtime/pyodide.js','config.js','cloud.js','browser.js']
 html=html.replace('<script defer',''.join(f'<script defer src="./{x}"></script>' for x in scripts)+'<script defer')
 html=html.replace('<header>',Path('login.html').read_text()+'<header>').replace('</body>','</div></body>')
-html=html.replace('<main','<div class="row" style="width:min(1180px,92%);margin:12px auto"><small id="syncStatus">已从云端读取</small><button id="signOut">退出登录</button></div><main')
+html=html.replace('<main','<div class="row" style="width:min(1180px,92%);margin:12px auto"><small id="syncStatus">已从云端读取</small><div class="row" style="gap:14px"><a class="androidMini" href="./downloads/RayFit-1.0.0.apk" download="RayFit-1.0.0.apk">下载安卓版</a><button id="signOut">退出登录</button></div></div><main')
 (out/'index.html').write_text(html)
-(out/'style.css').write_text(read('web/style.css').replace('url(/hills','url(./hills'))
+(out/'style.css').write_text(read('web/style.css').replace('url(/hills','url(./hills')+'\n'+Path('download.css').read_text())
 (out/'hills.svg').write_text(read('web/hills.svg'))
 js=read('web/app.js')
 js=js[:js.index(' const r=await fetch')] + ' return browserRequest(data, state?.version);\n}\n' + js[js.index('async function save'):]

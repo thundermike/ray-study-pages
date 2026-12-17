@@ -284,6 +284,7 @@ window.onhashchange=e=>{
  modal.close();render();window.scrollTo(0,0);
 };
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+if(window.RayExport)document.querySelectorAll('.androidOffer,.androidMini').forEach(el=>el.remove());
 const gate=document.getElementById('gate'), privateApp=document.getElementById('privateApp');
 const signIn=document.getElementById('signIn'), statusLine=document.getElementById('syncStatus');
 let syncing=false;
